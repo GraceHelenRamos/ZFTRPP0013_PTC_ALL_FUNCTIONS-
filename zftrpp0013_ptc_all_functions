@@ -1,0 +1,171 @@
+*&---------------------------------------------------------------------* 
+*& Report ZFTRPP0013_PTC_ALL_FUNCTIONS 
+*&---------------------------------------------------------------------* 
+REPORT zftrpp0013_ptc_all_functions. 
+ 
+SELECTION-SCREEN BEGIN OF BLOCK b1 WITH FRAME TITLE TEXT-t01. 
+  PARAMETERS: p_fluxo  TYPE ztbpp_etiq_nflx1-fluxo  MODIF ID gp1, 
+              p_proc   TYPE zdepp_ptc_proc          MODIF ID gp1, 
+              p_idp    TYPE ztbpp_ptc_defect-idp    MODIF ID gp2, 
+              p_cd_grp TYPE qpcd-codegruppe         MODIF ID gp2, 
+              p_cd_def TYPE qpcd-code               MODIF ID gp2, 
+              p_idpsku TYPE ztbpp_ptc_defect-idp    MODIF ID gp3, 
+              p_option TYPE char1                   MODIF ID gp3, 
+              p_sn     TYPE ZTBPP_PTC_WPNLNK-SN     MODIF ID gp3, 
+              p_sku    TYPE  ZTBPP_PTC_WPNLNK-SKU   MODIF ID gp3, 
+              p_idpall TYPE ztbpp_ptc_defect-idp    MODIF ID gp4, 
+              p_status TYPE ztbpp_ptc_header-pstat  MODIF ID gp4. 
+ 
+SELECTION-SCREEN END OF BLOCK b1. 
+ 
+SELECTION-SCREEN BEGIN OF BLOCK b2 WITH FRAME TITLE TEXT-t02. 
+  PARAMETERS: p_header RADIOBUTTON GROUP gp1 USER-COMMAND z DEFAULT 'X', 
+*              p_status RADIOBUTTON GROUP gp1, 
+              p_defect RADIOBUTTON GROUP gp1, 
+              p_sku_sn RADIOBUTTON GROUP gp1, 
+              p_altsts RADIOBUTTON GROUP gp1. 
+ 
+SELECTION-SCREEN END OF BLOCK b2. 
+ 
+AT SELECTION-SCREEN OUTPUT. 
+  PERFORM zf_modify_layout_screen. 
+ 
+START-OF-SELECTION. 
+  PERFORM zf_select_function. 
+ 
+*&---------------------------------------------------------------------* 
+*& Form zf_modify_layout_screen 
+*&---------------------------------------------------------------------* 
+FORM zf_modify_layout_screen . 
+ 
+  DATA: l_screen_header     TYPE REF TO zcl_screen_handler, 
+*        l_screen_status     TYPE REF TO zcl_screen_handler, 
+        l_screen_defect     TYPE REF TO zcl_screen_handler, 
+        l_screen_sku        TYPE REF TO zcl_screen_handler, 
+        l_screen_alt_status TYPE REF TO zcl_screen_handler. 
+ 
+  IF l_screen_header IS NOT BOUND. 
+    CREATE OBJECT l_screen_header. 
+    l_screen_header->set_invisible_for_modif_id('GP2'). 
+    l_screen_header->set_invisible_for_modif_id('GP3'). 
+    l_screen_header->set_invisible_for_modif_id('GP4'). 
+  ENDIF. 
+ 
+  IF l_screen_defect IS NOT BOUND. 
+    CREATE OBJECT l_screen_defect. 
+    l_screen_defect->set_invisible_for_modif_id('GP1'). 
+    l_screen_defect->set_invisible_for_modif_id('GP3'). 
+    l_screen_defect->set_invisible_for_modif_id('GP4'). 
+  ENDIF. 
+ 
+  IF l_screen_sku IS NOT BOUND . 
+    CREATE OBJECT l_screen_sku. 
+    l_screen_sku->set_invisible_for_modif_id('GP1'). 
+    l_screen_sku->set_invisible_for_modif_id('GP2'). 
+    l_screen_sku->set_invisible_for_modif_id('GP4'). 
+  ENDIF. 
+ 
+  IF l_screen_alt_status IS NOT BOUND . 
+    CREATE OBJECT l_screen_alt_status. 
+    l_screen_alt_status->set_invisible_for_modif_id('GP1'). 
+    l_screen_alt_status->set_invisible_for_modif_id('GP2'). 
+    l_screen_alt_status->set_invisible_for_modif_id('GP3'). 
+  ENDIF. 
+ 
+  CASE abap_true. 
+    WHEN  p_header. 
+      l_screen_header->activate_screen( ). 
+*    WHEN  p_status. 
+*      l_screen_status->activate_screen( ). 
+    WHEN  p_defect. 
+      l_screen_defect->activate_screen( ). 
+    WHEN  p_sku_sn . 
+      l_screen_sku->activate_screen( ). 
+    WHEN p_altsts  . 
+      l_screen_alt_status->activate_screen( ). 
+    WHEN OTHERS. 
+  ENDCASE. 
+ENDFORM. 
+*&---------------------------------------------------------------------* 
+*& Form zf_select_function 
+*&---------------------------------------------------------------------* 
+FORM zf_select_function . 
+ 
+  CASE abap_true. 
+    WHEN  p_header. 
+      PERFORM zf_call_rfc_integrat_recorder. 
+*    WHEN  p_status. 
+ 
+    WHEN  p_defect. 
+      PERFORM zf_call_defect_record. 
+    WHEN  p_sku_sn   . 
+      PERFORM zf_call_update_sku_sn. 
+    WHEN p_altsts  . 
+      PERFORM zf_call_change_status. 
+    WHEN OTHERS. 
+  ENDCASE. 
+ENDFORM. 
+*&---------------------------------------------------------------------* 
+*& Form zf_call_rfc_integrat_recorder 
+*&---------------------------------------------------------------------* 
+FORM zf_call_rfc_integrat_recorder. 
+ 
+  DATA: lw_return TYPE zstpp_ptc_return_rfc_itg_rec. 
+ 
+  CALL FUNCTION 'ZFPP_PTC_RFC_INTEGRAT_RECORDER' 
+    EXPORTING 
+      i_fluxo  = p_fluxo 
+      i_proc   = p_proc 
+    IMPORTING 
+      e_return = lw_return. 
+ 
+  IF lw_return IS NOT INITIAL. 
+    MESSAGE ID lw_return-id TYPE 'S' NUMBER lw_return-number_message WITH lw_return-message 
+    DISPLAY LIKE lw_return-type. 
+  ENDIF. 
+ENDFORM. 
+*&---------------------------------------------------------------------* 
+*& Form zf_call_defect_record 
+*&---------------------------------------------------------------------* 
+FORM zf_call_defect_record . 
+ 
+  DATA: lw_return TYPE bapiret2. 
+ 
+  CALL FUNCTION 'ZFPP_PTC_DEFECT_RECORD' 
+    EXPORTING 
+      i_idp       = p_idp 
+      i_cd_defect = p_cd_def 
+      i_cd_gruppe = p_cd_grp 
+    IMPORTING 
+      e_return    = lw_return. 
+ 
+  IF lw_return IS NOT INITIAL. 
+    MESSAGE ID lw_return-id TYPE 'S' NUMBER lw_return-number 
+         WITH lw_return-message_v1 lw_return-message_v2 
+              lw_return-message_v3 lw_return-message_v4 
+         DISPLAY LIKE lw_return-type. 
+  ENDIF. 
+ENDFORM. 
+*&---------------------------------------------------------------------* 
+*& Form zf_call_update_sku_sn 
+*&---------------------------------------------------------------------* 
+FORM zf_call_update_sku_sn . 
+ 
+  CALL FUNCTION 'ZFPP_PTC_UPDATE_SKU_SN' 
+    EXPORTING 
+      i_idp    = p_idpsku 
+      i_option = p_option 
+      i_sn     = p_sn 
+      i_sku    = p_sku. 
+ENDFORM. 
+*&---------------------------------------------------------------------* 
+*& Form zf_call_change_status 
+*&---------------------------------------------------------------------* 
+FORM zf_call_change_status . 
+ 
+  CALL FUNCTION 'ZFPP_PTC_CHANGE_STATUS' 
+    EXPORTING 
+      i_idp    = p_idpall 
+      i_status = p_status. 
+ 
+ENDFORM. 
